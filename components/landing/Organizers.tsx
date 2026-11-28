@@ -35,7 +35,9 @@ export async function Organizers({ locale, email }: { locale: AppLocale; email: 
               </ul>
 
               <a
-                href={`mailto:${email}`}
+                href="https://wa.me/996507343454"
+                target="_blank"
+                rel="noopener noreferrer"
                 className="group mt-9 inline-flex h-12 items-center gap-2 rounded-full bg-white px-7 text-sm font-bold text-ink shadow-xl transition hover:-translate-y-0.5"
               >
                 {t('cta')}
