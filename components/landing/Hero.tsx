@@ -22,7 +22,7 @@ export async function Hero({ locale, settings }: { locale: AppLocale; settings: 
     <section className="relative isolate overflow-hidden bg-footer pb-24 pt-32 text-white sm:pt-36">
       {/* background: grid, glows, orbits */}
       <div className="bg-grid absolute inset-0 -z-10" aria-hidden />
-      <div className="absolute -right-32 top-10 -z-10 h-[34rem] w-[34rem] animate-glow rounded-full bg-primary/30 blur-[120px]" aria-hidden />
+      <div className="absolute -right-32 top-10 -z-10 h-[34rem] w-[34rem] animate-glow rounded-full bg-primary/30 blur-[120px] hidden sm:block" aria-hidden />
       <div className="absolute -left-40 bottom-0 -z-10 h-[26rem] w-[26rem] animate-glow rounded-full bg-violet-600/20 blur-[110px]" aria-hidden />
       <div className="absolute right-[-10%] top-[8%] -z-10 hidden h-[44rem] w-[44rem] animate-spin-slow rounded-full border border-white/[0.07] lg:block" aria-hidden>
         <span className="absolute left-1/2 top-0 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary" />

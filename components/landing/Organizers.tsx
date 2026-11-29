@@ -11,8 +11,8 @@ export async function Organizers({ locale, email }: { locale: AppLocale; email: 
     <section id="organizers" className="bg-white px-3 pb-6 sm:px-6">
       <Reveal>
         <div className="relative mx-auto max-w-[78rem] overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-[#3550ff] via-[#3d5bff] to-[#6574ff] p-6 text-white sm:p-12 lg:p-16">
-          <div className="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-white/10 blur-2xl" aria-hidden />
-          <div className="absolute -bottom-32 left-1/3 h-96 w-96 rounded-full bg-violet-400/30 blur-3xl" aria-hidden />
+          <div className="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-white/10 blur-2xl hidden sm:block" aria-hidden />
+          <div className="absolute -bottom-32 left-1/3 h-96 w-96 rounded-full bg-violet-400/30 blur-3xl hidden sm:block" aria-hidden />
 
           <div className="relative grid items-center gap-12 lg:grid-cols-2">
             <div>
