@@ -1,7 +1,16 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Bell, BellOff, Loader2, CheckCircle2, Ticket, Clock, Sparkles, Smartphone, Lock, Zap } from 'lucide-react'
+import { Bell, BellOff, Loader2, CheckCircle2, Ticket, Clock, Sparkles, Smartphone, Lock, Zap, AlertCircle } from 'lucide-react'
+
+interface Notification {
+  id: string
+  title: string
+  body: string
+  createdAt: string
+  readAt: string | null
+  type: string
+}
 
 export function NotificationsTab({ locale, userId }: { locale: string; userId?: string }) {
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>('default')
@@ -9,6 +18,53 @@ export function NotificationsTab({ locale, userId }: { locale: string; userId?: 
   const [loading, setLoading] = useState(false)
   const [status, setStatus] = useState<'idle' | 'success' | 'error'>('idle')
   const [msg, setMsg] = useState('')
+  
+  // In-app notifications state
+  const [notifications, setNotifications] = useState<Notification[]>([])
+  const [loadingNotifications, setLoadingNotifications] = useState(true)
+
+  // Fetch in-app notifications
+  useEffect(() => {
+    if (userId) {
+      fetchNotifications()
+    }
+  }, [userId])
+
+  const fetchNotifications = async () => {
+    try {
+      setLoadingNotifications(true)
+      const res = await fetch('/api/v1/notifications', {
+        credentials: 'include',
+      })
+      if (res.ok) {
+        const data = await res.json()
+        setNotifications(data.notifications || [])
+      }
+    } catch (error) {
+      console.error('Failed to fetch notifications:', error)
+    } finally {
+      setLoadingNotifications(false)
+    }
+  }
+
+  const markAsRead = async (notificationId: string) => {
+    try {
+      await fetch('/api/v1/notifications', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ notificationId }),
+      })
+      // Update local state
+      setNotifications(prev =>
+        prev.map(n =>
+          n.id === notificationId ? { ...n, readAt: new Date().toISOString() } : n
+        )
+      )
+    } catch (error) {
+      console.error('Failed to mark as read:', error)
+    }
+  }
 
   useEffect(() => {
     // Detailed browser support check
@@ -146,6 +202,58 @@ export function NotificationsTab({ locale, userId }: { locale: string; userId?: 
     <div className="max-w-full overflow-x-hidden">
       <h2 className="text-2xl font-black tracking-tight text-ink">Уведомления</h2>
       <p className="mt-2 text-sm text-slate-500">Получайте уведомления о своих билетах, форумах и новостях прямо в браузере.</p>
+
+      {/* In-app notifications list */}
+      <div className="mt-6 rounded-2xl bg-surface p-6 ring-1 ring-slate-200/70 max-w-full">
+        <h3 className="font-bold text-ink">Ваши уведомления</h3>
+        
+        {loadingNotifications ? (
+          <div className="mt-4 flex items-center justify-center py-8">
+            <Loader2 className="h-6 w-6 animate-spin text-primary" />
+          </div>
+        ) : notifications.length === 0 ? (
+          <div className="mt-4 rounded-xl bg-slate-50 p-6 text-center">
+            <Bell className="mx-auto h-10 w-10 text-slate-300" />
+            <p className="mt-2 text-sm text-slate-500">У вас пока нет уведомлений</p>
+          </div>
+        ) : (
+          <div className="mt-4 space-y-3 max-h-96 overflow-y-auto">
+            {notifications.map((notif) => (
+              <div
+                key={notif.id}
+                onClick={() => !notif.readAt && markAsRead(notif.id)}
+                className={`cursor-pointer rounded-xl p-4 transition ${
+                  notif.readAt
+                    ? 'bg-slate-50'
+                    : 'bg-primary/5 ring-1 ring-primary/20 hover:bg-primary/10'
+                }`}
+              >
+                <div className="flex items-start gap-3">
+                  {!notif.readAt && (
+                    <div className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" />
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <p className={`font-semibold break-words ${notif.readAt ? 'text-slate-600' : 'text-ink'}`}>
+                      {notif.title}
+                    </p>
+                    <p className={`mt-1 text-sm break-words ${notif.readAt ? 'text-slate-500' : 'text-slate-600'}`}>
+                      {notif.body}
+                    </p>
+                    <p className="mt-2 text-xs text-slate-400">
+                      {new Date(notif.createdAt).toLocaleString('ru-RU', {
+                        day: 'numeric',
+                        month: 'long',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* Main card */}
       <div className="mt-6 rounded-2xl bg-surface p-6 ring-1 ring-slate-200/70 max-w-full">

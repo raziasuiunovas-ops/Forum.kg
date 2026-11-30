@@ -6,7 +6,7 @@ import { api } from '@/lib/client/api'
 import { actions, useAdminState } from '@/lib/admin/store'
 import { dateTime } from '@/lib/admin/format'
 import { useAdminUser } from '../AdminShell'
-import { Card, DataTable, Field, PageHeader, Select, btn, field } from '../ui'
+import { Card, Field, PageHeader, Select, btn, field } from '../ui'
 
 interface RealForum { id: string; title: string }
 interface Result {
@@ -128,6 +128,33 @@ export function Scanner() {
 
   const forumName = (id: string) => s.forums.find((f) => f.id === id)?.title.ru ?? '—'
   const [off, setOff] = useState({ participant: '', receipt: '', app: 'MBank', note: '' })
+  const [duplicateError, setDuplicateError] = useState('')
+
+  const handleOfflineSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!off.participant.trim() || !off.receipt.trim()) return
+    
+    // Проверка на дубликат по номеру транзакции
+    const existingReceipt = s.offline.find(o => o.receipt.toLowerCase() === off.receipt.trim().toLowerCase())
+    if (existingReceipt) {
+      setDuplicateError(`⚠️ Участник "${existingReceipt.participant}" уже зарегистрирован с этим номером транзакции!`)
+      return
+    }
+    
+    // Добавляем запись
+    actions.addOffline({
+      forumId: forumId || 'unknown',
+      participant: off.participant.trim(),
+      receipt: off.receipt.trim(),
+      app: off.app,
+      operator: actor,
+      observedAt: new Date().toISOString(),
+      note: off.note
+    }, actor)
+    
+    setOff({ participant: '', receipt: '', app: off.app, note: '' })
+    setDuplicateError('')
+  }
 
   return (
     <div>
@@ -175,9 +202,16 @@ export function Scanner() {
 
       <Card title="Временный допуск по чеку (если нет интернета)" className="mt-6">
         <p className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-800">Исключительная процедура. Чек не доказывает владение билетом и уникальность, поэтому допуск помечается как <b>непроверенный</b>, а не как успешная проверка QR. После восстановления связи записи сверяются с заказами; дубли и несовпадения отмечаются.</p>
-        <form className="grid gap-3 sm:grid-cols-[1fr_1fr_9rem_auto]" onSubmit={(e) => { e.preventDefault(); if (!off.participant.trim() || !off.receipt.trim()) return; actions.addOffline({ forumId: forumId || 'unknown', participant: off.participant.trim(), receipt: off.receipt.trim(), app: off.app, operator: actor, observedAt: new Date().toISOString(), note: off.note }, actor); setOff({ participant: '', receipt: '', app: off.app, note: '' }) }}>
-          <input className={field} placeholder="Имя участника" aria-label="Имя участника" value={off.participant} onChange={(e) => setOff({ ...off, participant: e.target.value })} />
-          <input className={field} placeholder="Номер транзакции с чека" aria-label="Номер транзакции" value={off.receipt} onChange={(e) => setOff({ ...off, receipt: e.target.value })} />
+        
+        {duplicateError && (
+          <div className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
+            {duplicateError}
+          </div>
+        )}
+        
+        <form className="grid gap-3 sm:grid-cols-[1fr_1fr_9rem_auto]" onSubmit={handleOfflineSubmit}>
+          <input className={field} placeholder="Имя участника" aria-label="Имя участника" value={off.participant} onChange={(e) => { setOff({ ...off, participant: e.target.value }); setDuplicateError('') }} />
+          <input className={field} placeholder="Номер транзакции с чека" aria-label="Номер транзакции" value={off.receipt} onChange={(e) => { setOff({ ...off, receipt: e.target.value }); setDuplicateError('') }} />
           <Select
             aria-label="Приложение"
             value={off.app}
@@ -191,34 +225,43 @@ export function Scanner() {
           <button className={btn.primary} type="submit">Записать</button>
         </form>
         <div className="mt-5">
-          <DataTable
-            rows={s.offline}
-            pageSize={5}
-            empty="Записей нет"
-            columns={[
-              { key: 'p', header: 'Участник', cell: (o) => <b>{o.participant}</b> },
-              { key: 'r', header: 'Чек', cell: (o) => `${o.app} · ${o.receipt}` },
-              { key: 'f', header: 'Форум', cell: (o) => forumName(o.forumId) },
-              { key: 't', header: 'Время', cell: (o) => dateTime(o.observedAt) },
-              { key: 'o', header: 'Оператор', cell: (o) => o.operator },
-              { key: 's', header: 'Статус', cell: (o) => (
-                <div className="min-w-[160px]">
-                  <Select
-                    aria-label="Статус сверки"
-                    value={o.status}
-                    onChange={(value) => actions.setOfflineStatus(o.id, value as typeof o.status, actor)}
-                    options={[
-                      { value: 'PROVISIONAL', label: 'Непроверен' },
-                      { value: 'VERIFIED', label: 'Подтверждён' },
-                      { value: 'REJECTED', label: 'Отклонён' },
-                      { value: 'DUPLICATE', label: 'Дубль' }
-                    ]}
-                    className="w-full"
-                  />
+          <div className="space-y-3">
+            {s.offline.length === 0 ? (
+              <p className="rounded-xl bg-slate-50 py-10 text-center text-sm text-slate-400">Записей нет</p>
+            ) : (
+              s.offline.slice(0, 10).map((o) => (
+                <div key={o.id} className="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-100">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex-1 min-w-[200px]">
+                      <p className="font-bold text-ink">{o.participant}</p>
+                      <p className="mt-1 text-sm text-slate-600">{o.app} · {o.receipt}</p>
+                      <p className="mt-1 text-xs text-slate-500">{forumName(o.forumId)} • {dateTime(o.observedAt)}</p>
+                      {o.operator && <p className="mt-1 text-xs text-slate-400">Оператор: {o.operator}</p>}
+                    </div>
+                    <div className="shrink-0">
+                      <Select
+                        aria-label="Статус сверки"
+                        value={o.status}
+                        onChange={(value) => actions.setOfflineStatus(o.id, value as typeof o.status, actor)}
+                        options={[
+                          { value: 'PROVISIONAL', label: 'Непроверен' },
+                          { value: 'VERIFIED', label: 'Подтверждён' },
+                          { value: 'REJECTED', label: 'Отклонён' },
+                          { value: 'DUPLICATE', label: 'Дубль' }
+                        ]}
+                        className="min-w-[140px]"
+                      />
+                    </div>
+                  </div>
                 </div>
-              ) },
-            ]}
-          />
+              ))
+            )}
+            {s.offline.length > 10 && (
+              <p className="text-center text-xs text-slate-500">
+                Показано 10 из {s.offline.length} записей
+              </p>
+            )}
+          </div>
         </div>
       </Card>
 

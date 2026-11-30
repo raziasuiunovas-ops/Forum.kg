@@ -112,9 +112,9 @@ export function AccountClient({ locale, messages }: { locale: string; messages: 
             onClick={() => setShowLogoutConfirm(true)}
             className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-5 text-xs font-bold text-ink shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-50"
           >
-        >
-          <LogOut className="h-4 w-4" /> {t('logout')}
-        </button>
+            <LogOut className="h-4 w-4" /> {t('logout')}
+          </button>
+        </div>
       </div>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[15rem_1fr]">
