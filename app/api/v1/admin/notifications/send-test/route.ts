@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
             type: NotificationType.SYSTEM,
             locale: user.preferredLocale || 'RU',
             title: title,
-            text: message,
+            body: message,
           },
         })
       )
