@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Send } from 'lucide-react'
+import { Send, Zap } from 'lucide-react'
 import { actions, useAdminState, useIsServerDataLoaded } from '@/lib/admin/store'
 import { dateTime } from '@/lib/admin/format'
 import { useAdminUser } from '../AdminShell'
@@ -18,6 +18,45 @@ export function Notifications() {
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
   const [done, setDone] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [result, setResult] = useState<{ inApp: number; push: number; total: number } | null>(null)
+
+  const handleTestSend = async () => {
+    if (!title.trim() || !body.trim()) {
+      alert('Заполните заголовок и текст')
+      return
+    }
+
+    setSending(true)
+    setResult(null)
+
+    try {
+      const res = await fetch('/api/v1/admin/notifications/send-test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: title.trim(), message: body.trim() }),
+      })
+
+      const data = await res.json()
+
+      if (res.ok && data.success) {
+        setResult({
+          inApp: data.inAppNotifications,
+          push: data.pushNotifications,
+          total: data.totalUsers,
+        })
+        actions.addNotification({ title: title.trim(), audience: 'Все пользователи', type: 'SYSTEM' }, actor)
+        setTimeout(() => setResult(null), 10000)
+      } else {
+        alert(`Ошибка: ${data.error || 'Неизвестная ошибка'}`)
+      }
+    } catch (error) {
+      console.error('[Test Send]', error)
+      alert('Ошибка при отправке уведомлений')
+    } finally {
+      setSending(false)
+    }
+  }
 
   return (
     <div>
@@ -34,8 +73,29 @@ export function Notifications() {
             ]} /></Field>
             <Field label="Заголовок"><input className={field} value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
             <Field label="Текст" hint="Для каждого пользователя берётся его язык; при отсутствии перевода — русский."><textarea className={`${field} h-24 py-2`} value={body} onChange={(e) => setBody(e.target.value)} /></Field>
-            <button className={btn.primary} type="submit" disabled={!title.trim()}><Send className="h-4 w-4" /> Поставить в очередь</button>
+            <div className="flex gap-3">
+              <button className={btn.primary} type="submit" disabled={!title.trim()}><Send className="h-4 w-4" /> Поставить в очередь</button>
+              <button 
+                type="button" 
+                className="flex h-11 items-center gap-2 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 px-5 text-sm font-bold text-white shadow transition hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed" 
+                onClick={handleTestSend}
+                disabled={!title.trim() || !body.trim() || sending}
+              >
+                <Zap className="h-4 w-4" /> 
+                {sending ? 'Отправка...' : 'Отправить всем СЕЙЧАС'}
+              </button>
+            </div>
             {done && <p role="status" className="text-xs font-bold text-emerald-600">Рассылка поставлена в очередь</p>}
+            {result && (
+              <div className="rounded-lg bg-emerald-50 p-4 text-sm">
+                <p className="font-bold text-emerald-800">✅ Уведомления успешно отправлены!</p>
+                <ul className="mt-2 space-y-1 text-emerald-700">
+                  <li>• Всего пользователей: <strong>{result.total}</strong></li>
+                  <li>• Уведомления в приложении: <strong>{result.inApp}</strong></li>
+                  <li>• Push-уведомления: <strong>{result.push}</strong></li>
+                </ul>
+              </div>
+            )}
           </form>
         </Card>
         <Card title="История рассылок">

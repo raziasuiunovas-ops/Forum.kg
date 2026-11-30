@@ -133,6 +133,7 @@ enum NotificationType {
   PAYMENT_SUCCEEDED
   TICKETS_ISSUED
   CANCELLATION_UPDATED
+  SYSTEM
 }
 
 enum NotificationChannel {
