@@ -69,14 +69,21 @@ export async function GET(request: NextRequest) {
     if (!user) {
       const byEmail = await prisma.user.findUnique({ where: { email: claims.email } })
       if (byEmail) {
-        // An email+password account is not proof of email ownership (the email was never verified),
-        // so it must not be taken over by a Google sign-in. The user signs in with the password instead.
-        if (byEmail.passwordHash) return fail('google_account_exists', 'email_password_account')
+        // Аккаунт с таким email уже существует — привязываем Google к существующему аккаунту
         user = byEmail
-        await prisma.authIdentity.create({
-          data: { userId: byEmail.id, provider: 'GOOGLE', providerSubject: claims.sub, providerEmail: claims.email },
+        
+        // Проверяем, не привязан ли уже Google к этому аккаунту
+        const existingIdentity = await prisma.authIdentity.findUnique({
+          where: { provider_providerSubject: { provider: 'GOOGLE', providerSubject: claims.sub } }
         })
+        
+        if (!existingIdentity) {
+          await prisma.authIdentity.create({
+            data: { userId: byEmail.id, provider: 'GOOGLE', providerSubject: claims.sub, providerEmail: claims.email },
+          })
+        }
       } else {
+        // Создаём нового пользователя
         user = await prisma.user.create({
           data: {
             email: claims.email,
