@@ -3,7 +3,7 @@ import { ArrowUpRight } from 'lucide-react'
 import { getT } from '@/lib/i18n/server'
 import type { AppLocale } from '@/i18n/routing'
 import type { SiteSettingsView } from '@/lib/site/settings'
-import { Logo } from './Logo'
+import { LogoWithAdminAccess } from './LogoWithAdminAccess'
 import { LanguageSwitcher } from './LanguageSwitcher'
 import { MobileNav } from './MobileNav'
 
@@ -32,7 +32,7 @@ export async function Header({ locale, settings }: { locale: AppLocale; settings
   return (
     <header className="fixed inset-x-0 top-3 z-50 px-3 sm:px-6">
       <div className="relative mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 rounded-full border border-white/10 bg-[#0b1030]/90 px-4 shadow-[0_10px_40px_-12px_rgba(0,0,0,.6)] backdrop-blur-xl sm:px-6">
-        <Logo locale={locale} name={settings.displayName} logoUrl={settings.logoUrl} />
+        <LogoWithAdminAccess locale={locale} name={settings.displayName} logoUrl={settings.logoUrl} />
 
         <nav className="hidden items-center gap-7 lg:flex" aria-label="Main">
           {items.map((i) => (
