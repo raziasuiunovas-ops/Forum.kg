@@ -27,7 +27,7 @@ beforeEach(() => {
 afterEach(async () => {
   ;(telegramModule as any).sendAdmin2FACode = originalSendAdmin2FACode
   await prisma.admin2FACode.deleteMany({ where: { username: 'admin' } })
-  await prisma.user.deleteMany({ where: { email: 'admin@admin.forum.kg' } })
+  await prisma.user.deleteMany({ where: { email: 'admin@forum.kg' } })
   await prisma.session.deleteMany({})
 })
 

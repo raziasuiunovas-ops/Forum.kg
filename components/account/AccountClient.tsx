@@ -16,6 +16,7 @@ interface Me {
   phoneVerifiedAt: string | null
   email: string | null
   preferredLocale: 'RU' | 'KY' | 'EN'
+  role: 'USER' | 'SCANNER' | 'MANAGER' | 'SUPER_ADMIN'
 }
 
 type Tab = 'overview' | 'tickets' | 'orders' | 'payments' | 'notifications' | 'profile'
@@ -84,6 +85,7 @@ export function AccountClient({ locale, messages }: { locale: string; messages: 
   }
 
   const name = [me.firstName, me.lastName].filter(Boolean).join(' ')
+  const isAdmin = me.role === 'MANAGER' || me.role === 'SUPER_ADMIN'
 
   return (
     <div>
@@ -94,10 +96,22 @@ export function AccountClient({ locale, messages }: { locale: string; messages: 
           </h1>
           <p className="mt-2 text-sm text-slate-500">{t('subtitle')}</p>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowLogoutConfirm(true)}
-          className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-5 text-xs font-bold text-ink shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-50"
+        <div className="flex gap-2">
+          {isAdmin && (
+            <Link
+              href={`/${locale}/admin`}
+              className="inline-flex h-10 items-center gap-2 rounded-full bg-primary px-5 text-xs font-bold text-white shadow-sm transition hover:brightness-110"
+            >
+              <LayoutDashboard className="h-4 w-4" />
+              Админ панель
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowLogoutConfirm(true)}
+            className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-5 text-xs font-bold text-ink shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-50"
+          >
         >
           <LogOut className="h-4 w-4" /> {t('logout')}
         </button>

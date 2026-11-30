@@ -41,7 +41,7 @@ async function getOrCreateAdminUser(username: string) {
   // Admin users don't have phone/email verification requirements
   let adminUser = await prisma.user.findFirst({
     where: {
-      email: `${ADMIN_LOGIN}@admin.forum.kg`,
+      email: `${ADMIN_LOGIN}@forum.kg`,
       role: UserRole.SUPER_ADMIN,
     },
   })
@@ -50,7 +50,7 @@ async function getOrCreateAdminUser(username: string) {
   if (!adminUser) {
     adminUser = await prisma.user.create({
       data: {
-        email: `${ADMIN_LOGIN}@admin.forum.kg`,
+        email: `${ADMIN_LOGIN}@forum.kg`,
         firstName: 'Admin',
         lastName: 'System',
         role: UserRole.SUPER_ADMIN,
