@@ -96,16 +96,7 @@ export async function Footer({ locale, settings }: { locale: AppLocale; settings
         </div>
 
         <div className="mt-6 flex flex-col items-start justify-between gap-2 border-t border-white/10 pt-4 text-xs text-white/50 sm:mt-8 sm:flex-row sm:items-center">
-          <div className="flex items-center gap-3">
-            <p>{t('rights')}</p>
-            <a 
-              href={`/${locale}/admin/login`} 
-              className="opacity-20 transition hover:opacity-100 hover:text-white"
-              title="Админ-панель"
-            >
-              ·
-            </a>
-          </div>
+          <p>{t('rights')}</p>
         </div>
       </div>
     </footer>
