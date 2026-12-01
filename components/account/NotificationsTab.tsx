@@ -370,12 +370,22 @@ export function NotificationsTab({ locale, userId }: { locale: string; userId?: 
                       <Bell className={`h-4 w-4 sm:h-5 sm:w-5 ${notif.readAt ? 'text-slate-500' : 'text-primary'}`} />
                     )}
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <p className={`text-xs sm:text-sm font-semibold break-words ${notif.readAt ? 'text-slate-600' : 'text-slate-900'}`}>
-                      {notif.title}
-                    </p>
+                  <div className="flex-1 min-w-0 overflow-hidden">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className={`text-xs sm:text-sm font-semibold ${notif.readAt ? 'text-slate-600' : 'text-slate-900'}`}>
+                        {notif.title}
+                      </p>
+                      {!notif.readAt && (
+                        <button
+                          onClick={() => markAsRead(notif.id)}
+                          className="shrink-0 rounded-lg bg-primary/10 px-2 py-1 text-xs font-semibold text-primary transition hover:bg-primary/20 whitespace-nowrap"
+                        >
+                          ✓
+                        </button>
+                      )}
+                    </div>
                     {notif.body && (
-                      <p className={`mt-1 text-xs leading-snug break-words ${notif.readAt ? 'text-slate-500' : 'text-slate-600'}`}>
+                      <p className={`mt-1 text-xs leading-relaxed ${notif.readAt ? 'text-slate-500' : 'text-slate-600'}`}>
                         {notif.body}
                       </p>
                     )}
@@ -389,14 +399,6 @@ export function NotificationsTab({ locale, userId }: { locale: string; userId?: 
                       })}
                     </p>
                   </div>
-                  {!notif.readAt && (
-                    <button
-                      onClick={() => markAsRead(notif.id)}
-                      className="shrink-0 rounded-lg bg-primary/10 px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-primary transition hover:bg-primary/20 whitespace-nowrap"
-                    >
-                      Прочитано
-                    </button>
-                  )}
                 </div>
               </li>
             ))}
