@@ -11,8 +11,8 @@ import { NotificationType } from '@prisma/client'
 export async function POST(request: NextRequest) {
   try {
     const authResult = await requireManager(request)
-    if ('headers' in authResult) {
-      return authResult // Это NextResponse с ошибкой
+    if (authResult instanceof NextResponse) {
+      return authResult
     }
 
     const body = await request.json()
