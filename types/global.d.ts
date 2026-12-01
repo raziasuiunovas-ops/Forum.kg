@@ -180,8 +180,10 @@ declare module 'react' {
   export function useContext<T>(context: any): T
   export function createContext<T>(defaultValue: T): any
   
+  // Allow any type to be ReactNode including Element
   export type ReactNode = any
   export type JSX = any
+  export type Element = any
   
   namespace JSX {
     interface Element {}
