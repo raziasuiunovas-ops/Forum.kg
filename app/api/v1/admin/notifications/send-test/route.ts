@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireManager } from '@/lib/auth/middleware'
 import { sendBulkPushNotification } from '@/lib/push/notifications'
 import { prisma } from '@/lib/db'
-import { NotificationType } from '@prisma/client'
+import { NotificationType, Prisma } from '@prisma/client'
 
 /**
  * POST /api/v1/admin/notifications/send-test
@@ -42,12 +42,14 @@ export async function POST(request: NextRequest) {
     console.log(`[Admin Test Notification] Found ${allUsers.length} total users`)
 
     // Create in-app notifications for ALL users
+    const notificationType: typeof NotificationType.SYSTEM = NotificationType.SYSTEM
+    
     const notificationsCreated = await prisma.$transaction(
       allUsers.map((user) =>
         prisma.notification.create({
           data: {
             userId: user.id,
-            type: 'SYSTEM' as const,
+            type: notificationType,
             locale: user.preferredLocale || 'RU',
             title: title,
             body: message,
