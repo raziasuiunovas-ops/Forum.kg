@@ -29,6 +29,7 @@ export default async function ForgotPasswordPage({ params }: { params: Promise<{
       <section className="flex flex-col px-5 py-6 sm:px-10">
         <div className="flex items-center justify-between">
           <Link href={`/${locale}/login`} className="inline-flex items-center gap-2 text-xs font-bold text-white/70 transition hover:text-white">
+            {/* @ts-ignore - Lucide icon type */}
             <ArrowLeft className="h-4 w-4" /> {t('backToLogin')}
           </Link>
           <LanguageSwitcher current={locale} label={t('language')} />
