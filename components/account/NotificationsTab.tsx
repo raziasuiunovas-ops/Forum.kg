@@ -2,17 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { Bell, BellOff, Loader2, CheckCircle2, Ticket, Clock, Sparkles, Smartphone, Lock, Zap, AlertCircle } from 'lucide-react'
-
-type NotificationPermission = 'default' | 'granted' | 'denied'
-
-interface AppNotification {
-  id: string
-  title: string
-  body: string
-  createdAt: string
-  readAt: string | null
-  type: string
-}
+import type { AppNotification, NotificationPermission } from './NotificationsTab.types'
 
 export function NotificationsTab({ locale, userId }: { locale: string; userId?: string }) {
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>('default')
