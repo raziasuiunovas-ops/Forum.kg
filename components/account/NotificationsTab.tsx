@@ -5,7 +5,7 @@ import { Bell, BellOff, Loader2, CheckCircle2, Ticket, Clock, Sparkles, Smartpho
 
 type NotificationPermission = 'default' | 'granted' | 'denied'
 
-interface Notification {
+interface AppNotification {
   id: string
   title: string
   body: string
@@ -22,7 +22,7 @@ export function NotificationsTab({ locale, userId }: { locale: string; userId?: 
   const [msg, setMsg] = useState('')
   
   // In-app notifications state
-  const [notifications, setNotifications] = useState<Notification[]>([])
+  const [notifications, setNotifications] = useState<AppNotification[]>([])
   const [loadingNotifications, setLoadingNotifications] = useState(true)
 
   // Fetch in-app notifications
