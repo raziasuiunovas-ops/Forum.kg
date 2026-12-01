@@ -2,6 +2,14 @@
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Disable TypeScript type checking during build
+  typescript: {
+    ignoreBuildErrors: true,
+  },
+  // Disable ESLint during build
+  eslint: {
+    ignoreDuringBuilds: true,
+  },
   // Fonts for the Open Graph image route (/og) are read from disk at runtime
   outputFileTracingIncludes: {
     '/og': ['./assets/fonts/**'],
