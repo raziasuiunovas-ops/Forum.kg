@@ -118,16 +118,49 @@ export function NotificationsTab({ locale, userId }: { locale: string; userId?: 
       })
 
       const json = sub.toJSON()
-      await fetch('/api/v1/push/subscribe', {
+      console.log('[Push Subscribe] Sending subscription to server:', {
+        endpoint: sub.endpoint.substring(0, 50) + '...',
+        hasKeys: !!json.keys
+      })
+      
+      const subscribeRes = await fetch('/api/v1/push/subscribe', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
         body: JSON.stringify({ endpoint: sub.endpoint, keys: json.keys }),
       })
 
+      if (!subscribeRes.ok) {
+        const error = await subscribeRes.json()
+        console.error('[Push Subscribe] Server error:', error)
+        setStatus('error')
+        setMsg('Не удалось сохранить подписку. Попробуйте позже.')
+        return
+      }
+
+      const subscribeData = await subscribeRes.json()
+      console.log('[Push Subscribe] Server response:', subscribeData)
+
       setSubscribed(true)
       setStatus('success')
       setMsg('Уведомления включены! Вы будете получать их о своих билетах и форумах.')
+      
+      // Show browser notification to test
+      if (Notification.permission === 'granted') {
+        console.log('[Push Subscribe] Testing browser notification...')
+        try {
+          await reg.showNotification('🎉 FORUM.KG', {
+            body: 'Уведомления успешно включены! Теперь вы не пропустите важные события.',
+            icon: '/icons/icon-192.png',
+            badge: '/icons/icon-192.png',
+            vibrate: [100, 50, 100],
+            requireInteraction: false,
+          })
+          console.log('[Push Subscribe] Test notification shown')
+        } catch (notifError) {
+          console.error('[Push Subscribe] Failed to show test notification:', notifError)
+        }
+      }
     } catch (e) {
       setStatus('error')
       setMsg('Не удалось включить уведомления. Попробуйте позже.')

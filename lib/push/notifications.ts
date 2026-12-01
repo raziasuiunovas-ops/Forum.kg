@@ -241,15 +241,21 @@ export async function sendBulkPushNotification(
 /**
  * Send welcome push notification after user enables notifications
  */
+/**
+ * Send welcome push notification after user enables notifications
+ */
 export async function sendWelcomePush(userId: string): Promise<void> {
+  console.log('[sendWelcomePush] Starting for user:', userId)
   try {
-    await sendPushToUser(userId, {
+    const result = await sendPushToUser(userId, {
       title: '🎉 Уведомления включены!',
       body: 'Теперь вы не пропустите новые форумы и важные события. Следите за анонсами!',
       url: '/ru/forums',
       icon: '/icon-512.png',
     })
+    console.log('[sendWelcomePush] Result:', result)
   } catch (error) {
-    console.error('[Push Welcome] Failed:', error)
+    console.error('[sendWelcomePush] Failed:', error)
+    throw error // Re-throw to see error in parent
   }
 }
