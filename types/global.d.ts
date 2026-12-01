@@ -145,13 +145,36 @@ declare module 'react' {
     onClick?: (event: any) => void
     onChange?: (event: any) => void
     onSubmit?: (event: any) => void
+    onFocus?: (event: any) => void
+    onBlur?: (event: any) => void
     id?: string
     children?: any
+    role?: string
+    'aria-label'?: string
+    'aria-hidden'?: boolean
+    'aria-current'?: string
+    'aria-modal'?: boolean
+    disabled?: boolean
+    type?: string
+    value?: any
+    placeholder?: string
+    href?: string
+    target?: string
+    rel?: string
+  }
+  
+  export interface MouseEvent<T = Element> {
+    preventDefault(): void
+    stopPropagation(): void
+    metaKey: boolean
+    ctrlKey: boolean
+    shiftKey: boolean
+    altKey: boolean
   }
   
   export function useState<S>(initialState: S | (() => S)): [S, (value: S | ((prev: S) => S)) => void]
   export function useEffect(effect: () => void | (() => void), deps?: any[]): void
-  export function useRef<T>(initialValue: T): { current: T }
+  export function useRef<T>(initialValue: T | null): { current: T | null }
   export function useCallback<T extends (...args: any[]) => any>(callback: T, deps: any[]): T
   export function useMemo<T>(factory: () => T, deps: any[]): T
   export function useContext<T>(context: any): T
@@ -159,6 +182,13 @@ declare module 'react' {
   
   export type ReactNode = any
   export type JSX = any
+  
+  namespace JSX {
+    interface Element {}
+    interface IntrinsicElements {
+      [elemName: string]: any
+    }
+  }
 }
 
 declare module 'react-dom' {
