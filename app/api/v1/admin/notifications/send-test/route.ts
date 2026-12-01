@@ -12,7 +12,7 @@ export async function POST(request: NextRequest) {
   try {
     const auth = await requireManager(request)
     if ('error' in auth) {
-      return NextResponse.json(auth, { status: auth.status })
+      return auth // Это уже NextResponse, возвращаем как есть
     }
 
     const body = await request.json()
