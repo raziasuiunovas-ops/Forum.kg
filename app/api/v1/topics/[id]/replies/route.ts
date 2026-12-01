@@ -102,7 +102,7 @@ export const POST = withErrorHandler(async (request: NextRequest, context: Repli
   let outcome: Outcome
 
   try {
-    outcome = await prisma.$transaction(async (tx) => {
+    outcome = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       const topic = await tx.topic.findFirst({
         where: { id: parsedTopicId.data, deletedAt: null },
         select: { id: true, isLocked: true },
@@ -143,7 +143,7 @@ export const POST = withErrorHandler(async (request: NextRequest, context: Repli
 
       return { kind: 'created', reply }
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
-  } catch (cause) {
+  } catch (cause: unknown) {
     if (cause instanceof TopicBecameUnavailableError) {
       return notFound('Тема', 'TOPIC_NOT_FOUND')
     }
