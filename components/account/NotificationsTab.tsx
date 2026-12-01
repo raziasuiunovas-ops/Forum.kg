@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react'
 import { Bell, BellOff, Loader2, CheckCircle2, Ticket, Clock, Sparkles, Smartphone, Lock, Zap, AlertCircle } from 'lucide-react'
 
+type NotificationPermission = 'default' | 'granted' | 'denied'
+
 interface Notification {
   id: string
   title: string
@@ -247,11 +249,11 @@ export function NotificationsTab({ locale, userId }: { locale: string; userId?: 
         <div className="mt-6 rounded-2xl bg-surface p-6 ring-1 ring-slate-200/70 max-w-full overflow-x-hidden">
           <h3 className="font-bold text-ink">Какие уведомления вы получите</h3>
           <ul className="mt-4 space-y-3">
-            {[
+            {([
               { icon: Ticket, text: 'Билет оплачен — сразу после успешной оплаты' },
               { icon: Clock, text: 'Напоминание о форуме — за день до начала' },
               { icon: Sparkles, text: 'Новые форумы — когда открывается регистрация' },
-            ].map((item, i) => (
+            ] as const).map((item, i) => (
               <li key={i} className="flex items-start gap-3 text-sm text-slate-600 max-w-full">
                 <item.icon className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
                 <span className="break-words flex-1">{item.text}</span>
@@ -382,11 +384,11 @@ export function NotificationsTab({ locale, userId }: { locale: string; userId?: 
       <div className="mt-6 rounded-2xl bg-surface p-6 ring-1 ring-slate-200/70 max-w-full overflow-x-hidden">
         <h3 className="font-bold text-ink">Какие уведомления вы получите</h3>
         <ul className="mt-4 space-y-3">
-          {[
+          {([
             { icon: Ticket, text: 'Билет оплачен — сразу после успешной оплаты' },
             { icon: Clock, text: 'Напоминание о форуме — за день до начала' },
             { icon: Sparkles, text: 'Новые форумы — когда открывается регистрация' },
-          ].map((item, i) => (
+          ] as const).map((item, i) => (
             <li key={i} className="flex items-start gap-3 text-sm text-slate-600 max-w-full">
               <item.icon className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
               <span className="break-words flex-1">{item.text}</span>
