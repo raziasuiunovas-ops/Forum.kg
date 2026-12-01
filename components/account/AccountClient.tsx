@@ -321,7 +321,7 @@ function ProfileForm({
               className="fixed inset-0 z-10" 
               onClick={() => setShowLangDropdown(false)}
             />
-            <div className="absolute z-20 mt-2 w-full overflow-hidden rounded-xl border-2 border-slate-200 bg-white shadow-xl">
+            <div className="absolute left-0 right-0 z-20 mt-2 max-h-60 overflow-y-auto rounded-xl border-2 border-slate-200 bg-white shadow-xl">
               {languages.map((item) => (
                 <button
                   key={item.value}
