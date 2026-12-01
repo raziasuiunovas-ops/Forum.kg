@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { sendBulkPushNotification } from '@/lib/push/notifications'
 import { NotificationType } from '@prisma/client'
-import { requireAuth } from '@/lib/auth/middleware'
+import { requireManager } from '@/lib/auth/middleware'
 
 /**
  * POST /api/v1/admin/notifications/send-test
@@ -13,23 +13,13 @@ export async function POST(request: NextRequest) {
   
   try {
     // Проверка прав администратора
-    const authResult = await requireAuth(request)
+    const authResult = await requireManager(request)
     if (authResult instanceof NextResponse) {
       console.log('[Admin Test Notification] Unauthorized access attempt')
       return authResult
     }
 
     const { user } = authResult
-    
-    // Check if user is admin
-    if (user.role !== 'SUPER_ADMIN' && user.role !== 'MANAGER') {
-      console.log('[Admin Test Notification] Non-admin user attempted access:', user.email)
-      return NextResponse.json(
-        { error: 'Forbidden: Admin access required' },
-        { status: 403 }
-      )
-    }
-
     console.log('[Admin Test Notification] Admin verified:', user.email)
 
     const body = await request.json()
