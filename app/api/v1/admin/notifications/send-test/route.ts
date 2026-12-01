@@ -47,7 +47,7 @@ export async function POST(request: NextRequest) {
         prisma.notification.create({
           data: {
             userId: user.id,
-            type: NotificationType.SYSTEM,
+            type: 'SYSTEM' as const,
             locale: user.preferredLocale || 'RU',
             title: title,
             body: message,
