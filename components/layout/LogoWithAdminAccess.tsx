@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef } from 'react'
 import type { AppLocale } from '@/i18n/routing'
 
 export function LogoMark({ className = 'h-6 w-6' }: { className?: string }) {
@@ -14,7 +14,7 @@ export function LogoMark({ className = 'h-6 w-6' }: { className?: string }) {
 }
 
 /**
- * Logo with secret admin access: click 4 times quickly to open admin login
+ * Logo with secret admin access: click 4 times quickly (within 1.5 seconds) to open admin login
  */
 export function LogoWithAdminAccess({
   locale,
@@ -31,33 +31,33 @@ export function LogoWithAdminAccess({
   const [clicks, setClicks] = useState(0)
   const timeoutRef = useRef<NodeJS.Timeout>()
 
-  useEffect(() => {
-    if (clicks === 4) {
-      // 4 clicks detected - redirect to admin login
-      router.push(`/${locale}/admin/login`)
-      setClicks(0)
-    }
-  }, [clicks, router, locale])
-
   function handleClick(e: React.MouseEvent) {
-    // If regular navigation, let it work normally
+    // If regular navigation with modifiers, let it work normally
     if (e.metaKey || e.ctrlKey || e.shiftKey) return
 
+    // Prevent default navigation
     e.preventDefault()
     
     // Increment click count
-    setClicks(prev => prev + 1)
+    const newClicks = clicks + 1
+    setClicks(newClicks)
 
-    // Reset counter after 1 second
+    // Check if reached 4 clicks
+    if (newClicks >= 4) {
+      // Clear any pending timeout
+      if (timeoutRef.current) clearTimeout(timeoutRef.current)
+      
+      // Redirect to admin login
+      router.push(`/${locale}/admin/login`)
+      setClicks(0)
+      return
+    }
+
+    // Reset counter after 1.5 seconds if not reached 4 clicks
     if (timeoutRef.current) clearTimeout(timeoutRef.current)
     timeoutRef.current = setTimeout(() => {
-      const currentClicks = clicks + 1
-      if (currentClicks < 4) {
-        // If less than 4 clicks, navigate normally
-        router.push(`/${locale}`)
-      }
       setClicks(0)
-    }, 1000)
+    }, 1500)
   }
 
   const [main, ext] = name.split('.')
