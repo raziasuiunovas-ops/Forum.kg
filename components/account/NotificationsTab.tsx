@@ -168,32 +168,97 @@ export function NotificationsTab({ locale, userId }: { locale: string; userId?: 
   }
 
   if (permission === 'unsupported') {
-    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
-    const isHTTPS = window.location.protocol === 'https:'
-    
+    // Even if push is unsupported, show in-app notifications!
     return (
-      <div className="rounded-2xl bg-amber-50 p-6 max-w-full overflow-x-hidden">
-        <BellOff className="mx-auto h-10 w-10 text-amber-400" />
-        <h3 className="mt-3 text-center font-bold text-amber-800 break-words">Уведомления недоступны</h3>
-        <p className="mt-2 text-center text-sm text-amber-700 break-words">
-          {!isHTTPS && 'Уведомления работают только через HTTPS. '}
-          {isIOS && 'На iOS уведомления работают только в Safari 16.4+ и выше. '}
-          {!isIOS && !isHTTPS && 'Попробуйте открыть сайт через HTTPS или используйте Chrome/Safari.'}
-        </p>
-        
-        {/* Debug info - remove in production */}
-        <details className="mt-4 text-xs text-amber-600">
-          <summary className="cursor-pointer">Техническая информация</summary>
-          <pre className="mt-2 overflow-auto max-w-full rounded bg-amber-100 p-2 text-left text-[10px] break-all whitespace-pre-wrap">
-            {JSON.stringify({
-              hasNotifications: 'Notification' in window,
-              hasServiceWorker: 'serviceWorker' in navigator,
-              hasPushManager: 'serviceWorker' in navigator && 'pushManager' in ServiceWorkerRegistration.prototype,
-              protocol: window.location.protocol,
-              userAgent: navigator.userAgent.substring(0, 100)
-            }, null, 2)}
-          </pre>
-        </details>
+      <div className="max-w-full overflow-x-hidden">
+        <h2 className="text-2xl font-black tracking-tight text-ink">Уведомления</h2>
+        <p className="mt-2 text-sm text-slate-500">Все важные обновления о ваших билетах и форумах.</p>
+
+        {/* In-app notifications list - ALWAYS WORKS */}
+        <div className="mt-6 rounded-2xl bg-surface p-6 ring-1 ring-slate-200/70 max-w-full">
+          <h3 className="font-bold text-ink">Ваши уведомления</h3>
+          
+          {loadingNotifications ? (
+            <div className="mt-4 flex items-center justify-center py-8">
+              <Loader2 className="h-6 w-6 animate-spin text-primary" />
+            </div>
+          ) : notifications.length === 0 ? (
+            <div className="mt-4 rounded-xl bg-slate-50 p-6 text-center">
+              <Bell className="mx-auto h-10 w-10 text-slate-300" />
+              <p className="mt-2 text-sm text-slate-500">У вас пока нет уведомлений</p>
+            </div>
+          ) : (
+            <div className="mt-4 space-y-3 max-h-96 overflow-y-auto">
+              {notifications.map((notif) => (
+                <div
+                  key={notif.id}
+                  onClick={() => !notif.readAt && markAsRead(notif.id)}
+                  className={`cursor-pointer rounded-xl p-4 transition ${
+                    notif.readAt
+                      ? 'bg-slate-50'
+                      : 'bg-primary/5 ring-1 ring-primary/20 hover:bg-primary/10'
+                  }`}
+                >
+                  <div className="flex items-start gap-3">
+                    {!notif.readAt && (
+                      <div className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" />
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <p className={`font-semibold break-words ${notif.readAt ? 'text-slate-600' : 'text-ink'}`}>
+                        {notif.title}
+                      </p>
+                      <p className={`mt-1 text-sm break-words ${notif.readAt ? 'text-slate-500' : 'text-slate-600'}`}>
+                        {notif.body}
+                      </p>
+                      <p className="mt-2 text-xs text-slate-400">
+                        {new Date(notif.createdAt).toLocaleString('ru-RU', {
+                          day: 'numeric',
+                          month: 'long',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Info: Push notifications not available, but app notifications work! */}
+        <div className="mt-6 rounded-2xl bg-blue-50 p-6 ring-1 ring-blue-200 max-w-full">
+          <div className="flex items-start gap-3">
+            <AlertCircle className="h-6 w-6 shrink-0 text-blue-600 mt-0.5" />
+            <div className="flex-1 min-w-0">
+              <h3 className="font-bold text-blue-900 break-words">Уведомления работают!</h3>
+              <p className="mt-2 text-sm text-blue-700 break-words">
+                Все важные уведомления о ваших билетах и форумах появляются здесь в личном кабинете.
+                Проверяйте эту страницу регулярно, чтобы не пропустить важную информацию!
+              </p>
+              <p className="mt-3 text-xs text-blue-600 break-words">
+                💡 Добавьте эту страницу в закладки для быстрого доступа
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* What you'll receive */}
+        <div className="mt-6 rounded-2xl bg-surface p-6 ring-1 ring-slate-200/70 max-w-full overflow-x-hidden">
+          <h3 className="font-bold text-ink">Какие уведомления вы получите</h3>
+          <ul className="mt-4 space-y-3">
+            {[
+              { icon: Ticket, text: 'Билет оплачен — сразу после успешной оплаты' },
+              { icon: Clock, text: 'Напоминание о форуме — за день до начала' },
+              { icon: Sparkles, text: 'Новые форумы — когда открывается регистрация' },
+            ].map((item, i) => (
+              <li key={i} className="flex items-start gap-3 text-sm text-slate-600 max-w-full">
+                <item.icon className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+                <span className="break-words flex-1">{item.text}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
     )
   }
