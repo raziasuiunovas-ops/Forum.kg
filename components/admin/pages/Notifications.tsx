@@ -41,11 +41,14 @@ export function Notifications() {
           pushNotificationsSent: number
         }
         error?: string
+        details?: string
       }>('/api/v1/admin/notifications/send-test', {
         method: 'POST',
         csrf: true,
         body: { title: title.trim(), message: body.trim() },
       })
+
+      console.log('[Test Send] Response:', res)
 
       if (res.ok && res.data?.success) {
         setResult({
@@ -56,11 +59,14 @@ export function Notifications() {
         actions.addNotification({ title: title.trim(), audience: 'Все пользователи', type: 'SYSTEM' }, actor)
         setTimeout(() => setResult(null), 10000)
       } else {
-        alert(`Ошибка: ${res.data?.error || 'Неизвестная ошибка'}`)
+        const errorMsg = res.data?.error || res.data?.details || res.data?.message || 'Неизвестная ошибка'
+        console.error('[Test Send] Error response:', res.data)
+        alert(`Ошибка: ${errorMsg}`)
       }
     } catch (error) {
-      console.error('[Test Send]', error)
-      alert('Ошибка при отправке уведомлений')
+      console.error('[Test Send] Exception:', error)
+      const errorMsg = error instanceof Error ? error.message : String(error)
+      alert(`Ошибка при отправке уведомлений: ${errorMsg}`)
     } finally {
       setSending(false)
     }
