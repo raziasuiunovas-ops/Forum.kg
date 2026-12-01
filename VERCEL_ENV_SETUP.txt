@@ -1,0 +1,35 @@
+════════════════════════════════════════════════════════════════
+  ВАЖНО: Добавьте эти переменные в Vercel Dashboard
+════════════════════════════════════════════════════════════════
+
+Откройте: https://vercel.com/dashboard → Ваш проект → Settings → Environment Variables
+
+Добавьте эти 3 переменные (выберите Production, Preview, Development):
+
+──────────────────────────────────────────────────────────────
+
+1. NEXT_PUBLIC_VAPID_PUBLIC_KEY
+   
+   BNcQxodESSIxD7zFFvHz6cKPQMlunVS-MCDDf6nda4_PKfVwWW95qcI3gvIbWc07TB3mcHPrvJVFCxc_kKXmdQg
+
+──────────────────────────────────────────────────────────────
+
+2. VAPID_PRIVATE_KEY
+   
+   jM8BUO4NTas35y860g1_4QbLbXoipfQiGudM7uGWFSQ
+
+──────────────────────────────────────────────────────────────
+
+3. VAPID_EMAIL
+   
+   mailto:admin@forum.kg
+
+──────────────────────────────────────────────────────────────
+
+После добавления нажмите "Redeploy" для применения изменений.
+
+Проверка:
+- Откройте: https://forum.kg/api/v1/push/vapid
+- Должно вернуть: {"publicKey":"BNcQ..."}
+
+════════════════════════════════════════════════════════════════
