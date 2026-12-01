@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+// @ts-ignore - Lucide icon type conflict
 import { ArrowLeft } from 'lucide-react'
 import { isAppLocale } from '@/i18n/routing'
 import { getT, loadMessages } from '@/lib/i18n/server'
