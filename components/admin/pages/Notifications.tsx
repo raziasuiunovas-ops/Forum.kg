@@ -6,6 +6,7 @@ import { actions, useAdminState, useIsServerDataLoaded } from '@/lib/admin/store
 import { dateTime } from '@/lib/admin/format'
 import { useAdminUser } from '../AdminShell'
 import { Card, DataTable, DemoBanner, Field, PageHeader, Select, btn, field } from '../ui'
+import { api } from '@/lib/client/api'
 
 const TYPES: Record<string, string> = { FORUM_PUBLISHED: 'Новый форум', FORUM_UPDATED: 'Изменение форума', FORUM_CANCELLED: 'Отмена форума', EVENT_REMINDER: 'Напоминание о событии' }
 
@@ -31,24 +32,31 @@ export function Notifications() {
     setResult(null)
 
     try {
-      const res = await fetch('/api/v1/admin/notifications/send-test', {
+      const res = await api<{
+        success: boolean
+        message: string
+        stats: {
+          totalUsers: number
+          notificationsCreated: number
+          pushNotificationsSent: number
+        }
+        error?: string
+      }>('/api/v1/admin/notifications/send-test', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: title.trim(), message: body.trim() }),
+        csrf: true,
+        body: { title: title.trim(), message: body.trim() },
       })
 
-      const data = await res.json()
-
-      if (res.ok && data.success) {
+      if (res.ok && res.data?.success) {
         setResult({
-          inApp: data.inAppNotifications,
-          push: data.pushNotifications,
-          total: data.totalUsers,
+          inApp: res.data.stats.notificationsCreated,
+          push: res.data.stats.pushNotificationsSent,
+          total: res.data.stats.totalUsers,
         })
         actions.addNotification({ title: title.trim(), audience: 'Все пользователи', type: 'SYSTEM' }, actor)
         setTimeout(() => setResult(null), 10000)
       } else {
-        alert(`Ошибка: ${data.error || 'Неизвестная ошибка'}`)
+        alert(`Ошибка: ${res.data?.error || 'Неизвестная ошибка'}`)
       }
     } catch (error) {
       console.error('[Test Send]', error)
