@@ -9,11 +9,11 @@ import { requireAuth } from '@/lib/auth/middleware'
 export async function GET(request: NextRequest) {
   try {
     const auth = await requireAuth(request)
-    if ('error' in auth) {
-      return NextResponse.json(auth, { status: auth.status })
+    if (auth instanceof NextResponse) {
+      return auth
     }
 
-    const { userId } = auth
+    const { userId } = auth.user
 
     const notifications = await prisma.notification.findMany({
       where: { userId },
@@ -38,11 +38,11 @@ export async function GET(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   try {
     const auth = await requireAuth(request)
-    if ('error' in auth) {
-      return NextResponse.json(auth, { status: auth.status })
+    if (auth instanceof NextResponse) {
+      return auth
     }
 
-    const { userId } = auth
+    const { userId } = auth.user
     const body = await request.json()
     const { notificationId } = body
 
