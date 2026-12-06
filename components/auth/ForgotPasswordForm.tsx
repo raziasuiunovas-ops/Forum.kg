@@ -17,7 +17,7 @@ export function ForgotPasswordForm({ locale, messages }: { locale: string; messa
   function fail(res: ApiResult) {
     if (res.network) return t('errors.network')
     if (res.status === 429) return t('errors.tooMany')
-    if (res.code === 'EMAIL_SEND_FAILED') return 'Не удалось отправить письмо. Попробуйте позже.'
+    if (res.code === 'EMAIL_SEND_FAILED') return t('emailSendFailed')
     if (res.status >= 500) return res.code ? `${t('errors.server')} (${res.code})` : t('errors.server')
     return t('errors.generic')
   }

@@ -105,11 +105,6 @@ export async function sendPasswordResetEmail(
   // Try SendGrid first
   if (process.env.SENDGRID_API_KEY && process.env.SENDGRID_FROM_EMAIL) {
     try {
-      console.log('[Email] Attempting to send via SendGrid')
-      console.log('[Email] To:', email)
-      console.log('[Email] From:', process.env.SENDGRID_FROM_EMAIL)
-      console.log('[Email] Subject:', t.subject)
-      
       const response = await fetch('https://api.sendgrid.com/v3/mail/send', {
         method: 'POST',
         headers: {
@@ -132,40 +127,18 @@ export async function sendPasswordResetEmail(
         }),
       })
 
-      if (response.ok || response.status === 202) {
-        console.log('[Email] ✅ Successfully sent via SendGrid')
-        return { success: true }
-      }
+      if (response.ok) return { success: true }
 
-      const errorText = await response.text()
-      console.error('[SendGrid] ❌ Failed to send email:', response.status)
-      console.error('[SendGrid] Response body:', errorText)
-      
-      // Try to parse error details
-      try {
-        const errorData = JSON.parse(errorText)
-        console.error('[SendGrid] Error details:', JSON.stringify(errorData, null, 2))
-      } catch {}
-      
-      // Don't fall through to Resend if SendGrid is configured - return the error
-      return { 
-        success: false, 
-        error: `SendGrid error: ${response.status} - ${errorText.substring(0, 100)}` 
-      }
-    } catch (error) {
-      console.error('[SendGrid] ❌ Exception:', error)
-      return { 
-        success: false, 
-        error: `SendGrid exception: ${error instanceof Error ? error.message : 'Unknown error'}` 
-      }
+      await response.text()
+      return { success: false, error: `SENDGRID_HTTP_${response.status}` }
+    } catch {
+      return { success: false, error: 'SENDGRID_REQUEST_FAILED' }
     }
   }
 
   // Try Resend as fallback
   if (process.env.RESEND_API_KEY) {
     try {
-      console.log('[Email] Attempting to send via Resend to:', email)
-      
       const response = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
@@ -180,42 +153,14 @@ export async function sendPasswordResetEmail(
         }),
       })
 
-      if (response.ok) {
-        console.log('[Email] ✅ Successfully sent via Resend')
-        return { success: true }
-      }
+      if (response.ok) return { success: true }
 
-      const errorText = await response.text()
-      console.error('[Resend] ❌ Failed to send email:', response.status, errorText)
-      return { 
-        success: false, 
-        error: `Resend error: ${response.status}` 
-      }
-    } catch (error) {
-      console.error('[Resend] ❌ Exception:', error)
-      return { 
-        success: false, 
-        error: 'Failed to send email via Resend' 
-      }
+      await response.text()
+      return { success: false, error: `RESEND_HTTP_${response.status}` }
+    } catch {
+      return { success: false, error: 'RESEND_REQUEST_FAILED' }
     }
   }
 
-  // No email service configured
-  console.error('[Email] No email service configured (SENDGRID_API_KEY or RESEND_API_KEY required)')
-  
-  // For development: log the reset link
-  if (process.env.NODE_ENV === 'development') {
-    console.log('\n=== PASSWORD RESET LINK (DEV MODE) ===')
-    console.log('Email:', email)
-    console.log('Reset link:', resetLink)
-    console.log('=======================================\n')
-    
-    // Return success in development even without email configured
-    return { success: true }
-  }
-  
-  return { 
-    success: false, 
-    error: 'No email service configured' 
-  }
+  return { success: false, error: 'EMAIL_SERVICE_NOT_CONFIGURED' }
 }
