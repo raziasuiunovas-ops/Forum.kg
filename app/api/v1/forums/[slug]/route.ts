@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { z } from 'zod'
 import { Locale, ForumStatus } from '@prisma/client'
+import { getCapacitySnapshots } from '@/lib/api/events'
 
 const getForumSchema = z.object({
   locale: z.nativeEnum(Locale).optional().default(Locale.RU),
@@ -72,7 +73,7 @@ export async function GET(
           select: {
             tickets: {
               where: {
-                status: 'ACTIVE',
+                status: { in: ['ACTIVE', 'USED'] },
               },
             },
             orders: {
@@ -128,9 +129,15 @@ export async function GET(
       )
     }
 
-    // Calculate available tickets
+    const now = new Date()
+    const capacitySnapshot = (await prisma.$transaction((tx) =>
+      getCapacitySnapshots(tx, [forum.id], now)
+    )).get(forum.id)
+
+    // Used tickets remain sold, and active pending-payment items still reserve seats.
     const soldTickets = forum._count.tickets
-    const availableTickets = Math.max(0, forum.capacity - soldTickets)
+    const occupiedSeats = capacitySnapshot?.occupied ?? soldTickets
+    const availableTickets = Math.max(0, forum.capacity - occupiedSeats)
 
     // Check if sold out
     const isSoldOut = availableTickets === 0
@@ -171,12 +178,8 @@ export async function GET(
         const catFallback = cat.translations.find((t) => t.locale === Locale.RU)
 
         // Calculate category-specific availability
-        const categorySold = cat.capacity
-          ? soldTickets // Simplified - should query per-category
-          : 0
-
-        const categoryAvailable = cat.capacity
-          ? Math.max(0, cat.capacity - categorySold)
+        const categoryAvailable = cat.capacity !== null
+          ? Math.max(0, cat.capacity - (capacitySnapshot?.categories.get(cat.id) ?? 0))
           : availableTickets
 
         return {
@@ -186,7 +189,7 @@ export async function GET(
           capacity: cat.capacity,
           sortOrder: cat.sortOrder,
           availableTickets: categoryAvailable,
-          isSoldOut: cat.capacity ? categoryAvailable === 0 : isSoldOut,
+          isSoldOut: cat.capacity !== null ? categoryAvailable === 0 : isSoldOut,
           name: catTranslation?.name || catFallback?.name || cat.code,
           description: catTranslation?.description || catFallback?.description || null,
         }

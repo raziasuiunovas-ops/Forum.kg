@@ -12,6 +12,7 @@ import { requireManager } from '@/lib/auth/middleware'
 import { forumCreateSchema, forumQuerySchema } from '@/lib/api/schemas/forum'
 import { ForumStatus, Locale, Prisma } from '@prisma/client'
 import { error as jsonError } from '@/lib/api/response'
+import { getCapacitySnapshots } from '@/lib/api/events'
 import { revalidatePublicForums } from '@/lib/forums/revalidate'
 
 /**
@@ -96,7 +97,7 @@ export async function GET(request: NextRequest) {
             _count: {
               select: {
                 tickets: {
-                  where: { status: 'ACTIVE' },
+                  where: { status: { in: ['ACTIVE', 'USED'] } },
                 },
                 orders: {
                   where: { status: 'PAID' },
@@ -112,6 +113,10 @@ export async function GET(request: NextRequest) {
       }),
       prisma.forum.count({ where }),
     ])
+
+    const capacitySnapshots = includeStats
+      ? await prisma.$transaction((tx) => getCapacitySnapshots(tx, forums.map((forum) => forum.id), new Date()))
+      : new Map()
 
     const totalPages = Math.ceil(total / limit)
 
@@ -145,7 +150,10 @@ export async function GET(request: NextRequest) {
             activeTickets: forum._count.tickets,
             paidOrders: forum._count.orders,
             checkIns: forum._count.checkIns,
-            availableCapacity: forum.capacity - forum._count.tickets,
+            availableCapacity: Math.max(
+              0,
+              forum.capacity - (capacitySnapshots.get(forum.id)?.occupied ?? forum._count.tickets)
+            ),
           },
         } : {}),
       })),

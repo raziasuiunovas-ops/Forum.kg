@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { requireAuth } from '@/lib/auth/middleware'
 import { createAuthError } from '@/lib/auth'
+import { z } from 'zod'
 
 interface RouteContext {
   params: Promise<{
@@ -16,6 +17,14 @@ interface RouteContext {
 
 export async function GET(request: NextRequest, context: RouteContext) {
   try {
+    const { orderId } = await context.params
+    if (!z.string().uuid().safeParse(orderId).success) {
+      return NextResponse.json(
+        { error: { code: 'ORDER_NOT_FOUND', message: 'Заказ не найден' } },
+        { status: 404 }
+      )
+    }
+
     // Authenticate user
     const authResult = await requireAuth(request)
     
@@ -25,7 +34,6 @@ export async function GET(request: NextRequest, context: RouteContext) {
     }
 
     const user = authResult.user
-    const { orderId } = await context.params
 
     // Get order with payment info
     const order = await prisma.order.findUnique({

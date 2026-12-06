@@ -53,7 +53,6 @@ export function readFinikConfig(env: Readonly<Record<string, string | undefined>
       hasAccountId: !!accountId, 
       hasPrivateKey: !!privateKey,
       privateKeyLength: privateKey?.length,
-      privateKeyStart: privateKey?.substring(0, 30)
     })
     throw new Error('Finik is not configured')
   }
@@ -136,10 +135,6 @@ export async function createFinikPayment(
   // TEST MODE: Override amount to 1 KGS if enabled
   const testMode = options.env?.FINIK_TEST_MODE === 'true' || process.env.FINIK_TEST_MODE === 'true'
   const finalAmount = testMode ? 1 : amount
-  
-  if (testMode) {
-    console.log('[Finik Test Mode] Original amount:', amount, 'KGS, using test amount: 1 KGS')
-  }
   
   const body = {
     Amount: finalAmount,

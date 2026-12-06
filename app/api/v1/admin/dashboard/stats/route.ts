@@ -87,13 +87,11 @@ export async function GET(request: NextRequest) {
       // Users
       prisma.user.count(),
       // Active users: those with recent sessions (last 30 days)
-      prisma.session.groupBy({
-        by: ['userId'],
+      prisma.session.findMany({
+        distinct: ['userId'],
+        select: { userId: true },
         where: {
           createdAt: { gte: thirtyDaysAgo },
-        },
-        orderBy: {
-          userId: 'asc',
         },
       }),
       prisma.user.count({

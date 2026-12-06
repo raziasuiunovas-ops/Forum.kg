@@ -108,7 +108,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
 
   const validation = validateUpload(file.name, file.type, bytes)
-  if (!validation.ok) {
+  if (validation.ok === false) {
     if (validation.reason === 'too_large') return tooLargeResponse()
     if (validation.reason === 'unsupported_type') {
       return apiError('UNSUPPORTED_FILE_TYPE', 'Разрешены только корректные PNG, JPEG и WebP изображения', 415)

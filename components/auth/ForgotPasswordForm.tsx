@@ -32,6 +32,7 @@ export function ForgotPasswordForm({ locale, messages }: { locale: string; messa
     const res = await api('/api/v1/auth/password/request-reset', {
       method: 'POST',
       body: { email: mail },
+      csrf: true,
     })
     setBusy(false)
     

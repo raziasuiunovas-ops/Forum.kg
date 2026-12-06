@@ -114,20 +114,31 @@ export function toEventDto(event: EventRecord) {
 }
 
 export function translationRows(input: {
-  title: { ru: string; ky?: string; en?: string }
-  description: { ru: string; ky?: string; en?: string }
-  location: {
-    name: { ru: string; ky?: string; en?: string }
-    address?: { ru: string; ky?: string; en?: string }
+  title?: { ru?: string; ky?: string; en?: string }
+  description?: { ru?: string; ky?: string; en?: string }
+  location?: {
+    name?: { ru?: string; ky?: string; en?: string }
+    address?: { ru?: string; ky?: string; en?: string }
   }
 }) {
+  const title = input.title
+  const description = input.description
+  const location = input.location
+  const venueName = location?.name
+  const defaultTitle = title?.ru
+  const defaultDescription = description?.ru
+  const defaultVenueName = venueName?.ru
+  if (!title || !description || !location || !venueName || !defaultTitle || !defaultDescription || !defaultVenueName) {
+    throw new Error('EVENT_REQUIRED_TRANSLATIONS_MISSING')
+  }
+
   const languages = ['ru', 'ky', 'en'] as const
   return languages.map((language) => ({
     locale: language.toUpperCase() as 'RU' | 'KY' | 'EN',
-    title: input.title[language] ?? input.title.ru,
-    description: input.description[language] ?? null,
-    venueName: input.location.name[language] ?? input.location.name.ru,
-    venueAddress: input.location.address?.[language] ?? input.location.address?.ru ?? null,
+    title: title[language] ?? defaultTitle,
+    description: description[language] ?? null,
+    venueName: venueName[language] ?? defaultVenueName,
+    venueAddress: location.address?.[language] ?? location.address?.ru ?? null,
   }))
 }
 
@@ -172,11 +183,7 @@ interface CapacityCountRow {
   occupied: number | bigint
 }
 
-/**
- * Use one SQL definition for both the overall event capacity and category
- * availability. A ticket row replaces its OrderItem hold, so the item is only
- * counted when no ticket exists. USED tickets still consume a seat.
- */
+/** Count sold ACTIVE/USED tickets and active pending-payment holds by forum and category. */
 export async function getCapacitySnapshots(
   tx: Prisma.TransactionClient,
   forumIds: string[],
@@ -197,10 +204,12 @@ export async function getCapacitySnapshots(
       WHERE
         o."forumId" = ANY(${forumIds}::uuid[])
         AND (
-          (o.status = 'PENDING_PAYMENT' AND o."reservedUntil" > ${now})
-          OR o.status IN ('PAID', 'PARTIALLY_CANCELLED')
+          t.status IN ('ACTIVE', 'USED')
+          OR (
+            o.status = 'PENDING_PAYMENT'
+            AND o."reservedUntil" > ${now}
+          )
         )
-        AND (t.id IS NULL OR t.status IN ('ACTIVE', 'USED'))
         ${options.excludeOrderId ? Prisma.sql`AND o.id != ${options.excludeOrderId}::uuid` : Prisma.empty}
       GROUP BY o."forumId", oi."ticketCategoryId"
     )

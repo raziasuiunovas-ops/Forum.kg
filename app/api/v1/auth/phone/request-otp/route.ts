@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
     }
 
     const validation = validateRequestBody(requestOtpSchema, body)
-    if (!validation.success) {
+    if (validation.success === false) {
       return errorResponse(
         'VALIDATION_ERROR',
         'Ошибка валидации данных',

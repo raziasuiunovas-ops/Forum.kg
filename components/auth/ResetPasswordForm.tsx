@@ -20,11 +20,50 @@ export function ResetPasswordForm({ locale, messages }: { locale: string; messag
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
-  const [invalidLink, setInvalidLink] = useState(false)
+  const [checkingToken, setCheckingToken] = useState(Boolean(token))
+  const [invalidLink, setInvalidLink] = useState(!token)
 
   useEffect(() => {
     if (!token) {
       setInvalidLink(true)
+      setCheckingToken(false)
+      return
+    }
+
+    let active = true
+    setInvalidLink(false)
+    setCheckingToken(true)
+
+    void (async () => {
+      const res = await api<{ valid: boolean }>('/api/v1/auth/password/validate-token', {
+        method: 'POST',
+        body: { token },
+        csrf: true,
+      })
+
+      if (!active) return
+      setCheckingToken(false)
+
+      if (res.ok) {
+        if (!res.data?.valid) setInvalidLink(true)
+        return
+      }
+
+      if (['INVALID_TOKEN', 'TOKEN_EXPIRED', 'TOKEN_ALREADY_USED'].includes(res.code ?? '')) {
+        setInvalidLink(true)
+      } else if (res.network) {
+        setError(t('errors.network'))
+      } else if (res.status === 429) {
+        setError(t('errors.tooMany'))
+      } else if (res.status >= 500) {
+        setError(res.code ? `${t('errors.server')} (${res.code})` : t('errors.server'))
+      } else {
+        setError(t('errors.generic'))
+      }
+    })()
+
+    return () => {
+      active = false
     }
   }, [token])
 
@@ -51,6 +90,7 @@ export function ResetPasswordForm({ locale, messages }: { locale: string; messag
     const res = await api('/api/v1/auth/password/reset', {
       method: 'POST',
       body: { token, password },
+      csrf: true,
     })
     setBusy(false)
 
@@ -82,6 +122,14 @@ export function ResetPasswordForm({ locale, messages }: { locale: string; messag
         >
           {t('requestNewLink')}
         </Link>
+      </div>
+    )
+  }
+
+  if (checkingToken) {
+    return (
+      <div role="status" className="flex items-center justify-center gap-2 py-8 text-sm text-slate-500">
+        <Loader2 className="h-4 w-4 animate-spin" /> Проверяем ссылку...
       </div>
     )
   }

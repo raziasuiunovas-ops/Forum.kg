@@ -15,6 +15,7 @@ import { requireManager } from '@/lib/auth/middleware'
 import { forumUpdateSchema } from '@/lib/api/schemas/forum'
 import { ForumStatus, NotificationType, Prisma } from '@prisma/client'
 import { error as jsonError } from '@/lib/api/response'
+import { getCapacitySnapshots } from '@/lib/api/events'
 import { revalidatePublicForums } from '@/lib/forums/revalidate'
 
 type RouteContext = { params: Promise<{ forumId: string }> }
@@ -48,17 +49,6 @@ export async function GET(request: NextRequest, context: RouteContext) {
             translations: {
               orderBy: { locale: 'asc' },
             },
-            _count: {
-              select: {
-                orderItems: {
-                  where: {
-                    order: {
-                      status: { in: ['PAID', 'PENDING_PAYMENT'] },
-                    },
-                  },
-                },
-              },
-            },
           },
           orderBy: { sortOrder: 'asc' },
         },
@@ -74,7 +64,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
         _count: {
           select: {
             tickets: {
-              where: { status: 'ACTIVE' },
+              where: { status: { in: ['ACTIVE', 'USED'] } },
             },
             orders: {
               where: { status: { in: ['PAID', 'PARTIALLY_CANCELLED'] } },
@@ -88,6 +78,10 @@ export async function GET(request: NextRequest, context: RouteContext) {
     if (!forum) {
       return jsonError('FORUM_NOT_FOUND', 'Мероприятие не найдено', 404)
     }
+
+    const capacitySnapshot = (await prisma.$transaction((tx) =>
+      getCapacitySnapshots(tx, [forum.id], new Date())
+    )).get(forum.id)
 
     // Calculate revenue
     const revenueResult = await prisma.payment.aggregate({
@@ -139,14 +133,14 @@ export async function GET(request: NextRequest, context: RouteContext) {
         translations: forum.translations,
         categories: forum.categories.map((cat) => ({
           ...cat,
-          soldCount: cat._count.orderItems,
+          soldCount: capacitySnapshot?.categories.get(cat.id) ?? 0,
         })),
         stats: {
           activeTickets: forum._count.tickets,
           paidOrders: forum._count.orders,
           checkIns: forum._count.checkIns,
           pendingCancellations,
-          availableCapacity: forum.capacity - forum._count.tickets,
+          availableCapacity: Math.max(0, forum.capacity - (capacitySnapshot?.occupied ?? forum._count.tickets)),
           totalRevenueMinor: revenueResult._sum.amountMinor || 0,
         },
       },
@@ -212,11 +206,14 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       return jsonError('FORUM_NOT_FOUND', 'Мероприятие не найдено', 404)
     }
 
-    // Check if capacity decrease is allowed
-    if (data.capacity !== undefined && data.capacity < existingForum._count.tickets) {
+    // Do not lower capacity beneath sold tickets and active reservations.
+    const occupiedSeats = (await prisma.$transaction((tx) =>
+      getCapacitySnapshots(tx, [existingForum.id], new Date())
+    )).get(existingForum.id)?.occupied ?? existingForum._count.tickets
+    if (data.capacity !== undefined && data.capacity < occupiedSeats) {
       return jsonError(
         'CAPACITY_TOO_LOW',
-        `Невозможно уменьшить вместимость ниже ${existingForum._count.tickets} (количество проданных билетов)`,
+        `Невозможно уменьшить вместимость ниже ${occupiedSeats} (проданные билеты и активные резервы)`,
         409
       )
     }

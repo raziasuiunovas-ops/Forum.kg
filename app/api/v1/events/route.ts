@@ -9,7 +9,7 @@ import {
   validateQuery,
   withErrorHandler,
 } from '@/lib/api'
-import { createEventSchema, eventFiltersSchema, type EventFilters } from '@/lib/api/schemas/event'
+import { createEventSchema, eventFiltersSchema, type CreateEventInput, type EventFilters } from '@/lib/api/schemas/event'
 import { requireManager } from '@/lib/auth/middleware'
 import { writeSecurityAuditEvent } from '@/lib/security/audit-logger'
 import { categoryCreateData, publicEventSelect, toEventDto, translationRows } from '@/lib/api/events'
@@ -92,7 +92,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
   const authResult = await requireManager(request)
   if (authResult instanceof NextResponse) return authResult
 
-  const input = await validateBody(request, createEventSchema)
+  const input = await validateBody<CreateEventInput>(request, createEventSchema)
   if (input.organizerId !== authResult.user.userId) {
     writeSecurityAuditEvent({
       eventType: 'ACCESS_DENIED',

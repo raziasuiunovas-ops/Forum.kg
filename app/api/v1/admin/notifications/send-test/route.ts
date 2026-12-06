@@ -9,18 +9,12 @@ import { requireManager } from '@/lib/auth/middleware'
  * Отправка тестового уведомления всем пользователям (только для администраторов)
  */
 export async function POST(request: NextRequest) {
-  console.log('[Admin Test Notification] Starting...')
-  
   try {
     // Проверка прав администратора
     const authResult = await requireManager(request)
     if (authResult instanceof NextResponse) {
-      console.log('[Admin Test Notification] Unauthorized access attempt')
       return authResult
     }
-
-    const { user } = authResult
-    console.log('[Admin Test Notification] Admin verified:', user.email)
 
     const body = await request.json()
     const {
@@ -29,10 +23,7 @@ export async function POST(request: NextRequest) {
       link = '/ru/account',
     } = body
 
-    console.log('[Admin Test Notification] Payload:', { title, message: message.substring(0, 50), link })
-
     // 1. Получить всех пользователей
-    console.log('[Admin Test Notification] Fetching all users...')
     const allUsers = await prisma.user.findMany({
       select: {
         id: true,
@@ -42,10 +33,7 @@ export async function POST(request: NextRequest) {
       },
     })
 
-    console.log('[Admin Test Notification] Found users:', allUsers.length)
-
     if (allUsers.length === 0) {
-      console.log('[Admin Test Notification] No users in system')
       return NextResponse.json({
         success: true,
         message: 'No users found in the system',
@@ -58,7 +46,6 @@ export async function POST(request: NextRequest) {
     }
 
     // 2. Создать уведомления в приложении для ВСЕХ пользователей
-    console.log('[Admin Test Notification] Creating in-app notifications...')
     const notificationsCreated = await prisma.$transaction(
       allUsers.map((user) =>
         prisma.notification.create({
@@ -73,16 +60,10 @@ export async function POST(request: NextRequest) {
       )
     )
 
-    console.log('[Admin Test Notification] Created notifications:', notificationsCreated.length)
-
     // 3. Отправить Push-уведомления
-    console.log('[Admin Test Notification] Sending push notifications...')
     const pushSent = await sendBulkPushNotification(title, message, link, false)
 
-    console.log('[Admin Test Notification] Push sent:', pushSent)
-
     // 4. Вернуть результаты
-    console.log('[Admin Test Notification] Success! Returning results...')
     return NextResponse.json({
       success: true,
       message: 'Test notifications sent successfully',

@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { z } from 'zod'
 import { Locale, ForumStatus } from '@prisma/client'
+import { getCapacitySnapshots } from '@/lib/api/events'
 
 const listForumsSchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
@@ -68,7 +69,7 @@ export async function GET(request: NextRequest) {
             select: {
               tickets: {
                 where: {
-                  status: 'ACTIVE',
+                  status: { in: ['ACTIVE', 'USED'] },
                 },
               },
             },
@@ -91,6 +92,10 @@ export async function GET(request: NextRequest) {
       }),
     ])
 
+    const capacitySnapshots = await prisma.$transaction((tx) =>
+      getCapacitySnapshots(tx, forums.map((forum) => forum.id), now)
+    )
+
     // Transform to API format
     const forumsWithTranslations = forums.map((forum) => {
       // Find translation for requested locale, fallback to RU
@@ -99,7 +104,8 @@ export async function GET(request: NextRequest) {
 
       // Calculate available tickets
       const soldTickets = forum._count.tickets
-      const availableTickets = Math.max(0, forum.capacity - soldTickets)
+      const occupiedSeats = capacitySnapshots.get(forum.id)?.occupied ?? soldTickets
+      const availableTickets = Math.max(0, forum.capacity - occupiedSeats)
 
       return {
         id: forum.id,
@@ -133,6 +139,9 @@ export async function GET(request: NextRequest) {
             priceMinor: cat.priceMinor,
             capacity: cat.capacity,
             sortOrder: cat.sortOrder,
+            availableTickets: cat.capacity !== null
+              ? Math.max(0, cat.capacity - (capacitySnapshots.get(forum.id)?.categories.get(cat.id) ?? 0))
+              : availableTickets,
             name: catTranslation?.name || catFallback?.name || cat.code,
             description: catTranslation?.description || catFallback?.description || null,
           }

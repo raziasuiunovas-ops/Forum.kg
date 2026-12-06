@@ -153,7 +153,6 @@ export function NotificationsTab({ locale, userId }: { locale: string; userId?: 
             body: 'Уведомления успешно включены! Теперь вы не пропустите важные события.',
             icon: '/icons/icon-192.png',
             badge: '/icons/icon-192.png',
-            vibrate: [100, 50, 100],
             requireInteraction: false,
           })
           console.log('[Push Subscribe] Test notification shown')

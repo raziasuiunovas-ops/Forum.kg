@@ -75,7 +75,9 @@ export function PaymentResult({
         if (s === 'EXPIRED') return setView('expired')
         if (s === 'PAYMENT_FAILED' || s === 'CANCELLED') return setView('failed')
         setView('waiting')
-      } else if (res.status === 401 || res.status === 403 || res.status === 404) {
+      } else if (res.status === 404) {
+        return setView('noorder')
+      } else if (res.status === 401 || res.status === 403) {
         return setView('unknown')
       } else {
         setView('waiting')
@@ -294,8 +296,8 @@ export function PaymentResult({
         <cfg.Icon className={`mx-auto h-14 w-14 ${cfg.color}`} />
         <h1 className="mt-5 text-2xl font-black tracking-tight text-ink">{cfg.title}</h1>
         {cfg.text && <p className="mt-3 text-sm leading-relaxed text-slate-500">{cfg.text}</p>}
-        <Link href={`/${locale}/forums`} className="mt-7 inline-flex h-12 items-center justify-center rounded-full bg-primary px-8 text-sm font-bold text-white transition hover:brightness-110">
-          {t('again')}
+        <Link href={view === 'noorder' ? `/${locale}/account` : `/${locale}/forums`} className="mt-7 inline-flex h-12 items-center justify-center rounded-full bg-primary px-8 text-sm font-bold text-white transition hover:brightness-110">
+          {view === 'noorder' ? t('tickets') : t('again')}
         </Link>
       </div>
     )

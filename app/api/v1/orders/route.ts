@@ -11,6 +11,7 @@ import { requireAuth } from '@/lib/auth/middleware'
 import { OrderIdempotencyStatus, OrderStatus, PaymentStatus, Prisma } from '@prisma/client'
 import { createAuthError } from '@/lib/auth'
 import { createFinikPayment } from '@/lib/payments/finik'
+import { getCapacitySnapshots } from '@/lib/api/events'
 
 const createOrderSchema = z.object({
   forumId: z.string().uuid(),
@@ -138,41 +139,75 @@ async function createFinikOrderResponse(idempotencyId: string): Promise<NextResp
     }, { status: 503, headers: { 'Retry-After': '1' } })
   }
 
+  let paymentUrl: string
   try {
-    const { paymentUrl } = await createFinikPayment({
+    const finikPayment = await createFinikPayment({
       paymentId: payment.providerPaymentId ?? payment.id,
       orderNumber: order.orderNumber,
       amountMinor: payment.amountMinor,
       currency: payment.currency,
       reservedUntil: finikEndDate,
     })
-    const response = {
-      order: {
-        id: order.id,
-        orderNumber: order.orderNumber,
-        status: order.status,
-        totalMinor: order.totalMinor,
-        currency: order.currency,
-        reservedUntil: order.reservedUntil?.toISOString() ?? null,
-        createdAt: order.createdAt.toISOString(),
-        items: order.items.map((item) => ({
-          id: item.id,
-          participantFirstName: item.participantFirstName,
-          participantLastName: item.participantLastName,
-          unitPriceMinor: item.unitPriceMinor,
-          categoryName: item.ticketCategory.translations[0]?.name || item.ticketCategory.code,
-        })),
-        forum: {
-          id: order.forum.id,
-          slug: order.forum.slug,
-          title: order.forum.translations[0]?.title || 'Untitled',
-          startsAt: order.forum.startsAt.toISOString(),
-        },
-      },
-      paymentUrl,
+    paymentUrl = finikPayment.paymentUrl
+  } catch {
+    const body = {
+      error: { code: 'FINIK_PAYMENT_UNAVAILABLE', message: 'Не удалось создать платёж. Повторите запрос позже' },
     }
 
-    const savedResponse = await prisma.$transaction(async (tx) => {
+    await prisma.$transaction(async (tx) => {
+      const orderUpdate = await tx.order.updateMany({
+        where: { id: order.id, status: OrderStatus.PENDING_PAYMENT },
+        data: { status: OrderStatus.PAYMENT_FAILED },
+      })
+      const paymentUpdate = await tx.payment.updateMany({
+        where: { id: payment.id, status: PaymentStatus.PROCESSING },
+        data: { status: PaymentStatus.FAILED },
+      })
+
+      if (orderUpdate.count !== 1 || paymentUpdate.count !== 1) {
+        throw new Error('FINIK_FAILURE_STATE_CHANGED')
+      }
+
+      const idempotencyDelete = await tx.orderIdempotency.deleteMany({
+        where: { id: idempotency.id, status: OrderIdempotencyStatus.PROCESSING },
+      })
+      if (idempotencyDelete.count !== 1) {
+        throw new Error('FINIK_FAILURE_STATE_CHANGED')
+      }
+    }).catch((error: unknown) => {
+      if (!(error instanceof Error) || error.message !== 'FINIK_FAILURE_STATE_CHANGED') throw error
+    })
+
+    return NextResponse.json(body, { status: 502, headers: { 'Retry-After': '1' } })
+  }
+
+  const response = {
+    order: {
+      id: order.id,
+      orderNumber: order.orderNumber,
+      status: order.status,
+      totalMinor: order.totalMinor,
+      currency: order.currency,
+      reservedUntil: order.reservedUntil?.toISOString() ?? null,
+      createdAt: order.createdAt.toISOString(),
+      items: order.items.map((item) => ({
+        id: item.id,
+        participantFirstName: item.participantFirstName,
+        participantLastName: item.participantLastName,
+        unitPriceMinor: item.unitPriceMinor,
+        categoryName: item.ticketCategory.translations[0]?.name || item.ticketCategory.code,
+      })),
+      forum: {
+        id: order.forum.id,
+        slug: order.forum.slug,
+        title: order.forum.translations[0]?.title || 'Untitled',
+        startsAt: order.forum.startsAt.toISOString(),
+      },
+    },
+    paymentUrl,
+  }
+
+  const savedResponse = await prisma.$transaction(async (tx) => {
       const current = await tx.orderIdempotency.findUnique({ where: { id: idempotency.id } })
       if (current?.status === OrderIdempotencyStatus.COMPLETED && current.responseStatus !== null && current.response !== null) {
         return { body: current.response as Prisma.InputJsonValue, status: current.responseStatus }
@@ -186,19 +221,8 @@ async function createFinikOrderResponse(idempotencyId: string): Promise<NextResp
         data: { status: OrderIdempotencyStatus.COMPLETED, responseStatus: 201, response: response as Prisma.InputJsonValue },
       })
       return { body: response as Prisma.InputJsonValue, status: 201 }
-    })
-    return NextResponse.json(savedResponse.body, { status: savedResponse.status })
-  } catch (error) {
-    console.error('[Finik Payment Error]', error)
-    console.error('[Finik Payment Error Stack]', error instanceof Error ? error.stack : 'No stack')
-    await prisma.payment.updateMany({
-      where: { id: payment.id, status: PaymentStatus.PROCESSING },
-      data: { status: PaymentStatus.CREATED },
-    }).catch(() => undefined)
-    return NextResponse.json({
-      error: { code: 'FINIK_PAYMENT_UNAVAILABLE', message: 'Не удалось создать платёж. Повторите запрос позже' },
-    }, { status: 502, headers: { 'Retry-After': '1' } })
-  }
+  })
+  return NextResponse.json(savedResponse.body, { status: savedResponse.status })
 }
 
 function isPrismaErrorCode(error: unknown, code: string): boolean {
@@ -314,8 +338,9 @@ export async function POST(request: NextRequest) {
           throw new Error('FORUM_ALREADY_STARTED')
         }
 
-        // 2. Check maxTicketsPerAccount limit
-        // Count non-cancelled tickets + active order items for this user+forum
+        // 2. Check maxTicketsPerAccount limit: issued tickets from paid orders plus
+        // order items reserved by unexpired pending orders.
+        const now = new Date()
         const [userTicketsCount, userActiveOrderItems] = await Promise.all([
           tx.ticket.count({
             where: {
@@ -324,6 +349,11 @@ export async function POST(request: NextRequest) {
               status: {
                 in: ['ACTIVE', 'USED'], // Don't count CANCELLED
               },
+              orderItem: {
+                order: {
+                  status: { in: [OrderStatus.PAID, OrderStatus.PARTIALLY_CANCELLED] },
+                },
+              },
             },
           }),
           tx.orderItem.count({
@@ -331,14 +361,8 @@ export async function POST(request: NextRequest) {
               order: {
                 userId: user.userId,
                 forumId: forum.id,
-                status: {
-                  in: ['PENDING_PAYMENT', 'PAID'],
-                },
-                // Check unexpired reservations
-                OR: [
-                  { reservedUntil: { gte: new Date() } },
-                  { status: 'PAID' },
-                ],
+                status: OrderStatus.PENDING_PAYMENT,
+                reservedUntil: { gt: now },
               },
             },
           }),
@@ -351,25 +375,8 @@ export async function POST(request: NextRequest) {
         }
 
         // 3. Check forum capacity
-        const [soldTickets, reservedItems] = await Promise.all([
-          tx.ticket.count({
-            where: {
-              forumId: forum.id,
-              status: 'ACTIVE',
-            },
-          }),
-          tx.orderItem.count({
-            where: {
-              order: {
-                forumId: forum.id,
-                status: 'PENDING_PAYMENT',
-                reservedUntil: { gte: new Date() },
-              },
-            },
-          }),
-        ])
-
-        const totalOccupied = soldTickets + reservedItems
+        const capacitySnapshot = (await getCapacitySnapshots(tx, [forum.id], now)).get(forum.id)
+        const totalOccupied = capacitySnapshot?.occupied ?? 0
 
         if (totalOccupied + items.length > forum.capacity) {
           throw new Error('FORUM_CAPACITY_EXCEEDED')
@@ -377,6 +384,13 @@ export async function POST(request: NextRequest) {
 
         // 4. Check category capacities and get prices
         const categoryMap = new Map(forum.categories.map((c) => [c.id, c]))
+        const requestedByCategory = new Map<string, number>()
+        for (const item of items) {
+          requestedByCategory.set(
+            item.ticketCategoryId,
+            (requestedByCategory.get(item.ticketCategoryId) ?? 0) + 1
+          )
+        }
         let subtotalMinor = 0
 
         for (const item of items) {
@@ -390,25 +404,10 @@ export async function POST(request: NextRequest) {
           }
 
           // Check category capacity if set
-          if (category.capacity) {
-            const categorySold = await tx.orderItem.count({
-              where: {
-                ticketCategoryId: category.id,
-                OR: [
-                  // Already issued tickets
-                  { ticket: { isNot: null } },
-                  // Active reservations
-                  {
-                    order: {
-                      status: 'PENDING_PAYMENT',
-                      reservedUntil: { gte: new Date() },
-                    },
-                  },
-                ],
-              },
-            })
-
-            if (categorySold >= category.capacity) {
+          if (category.capacity !== null) {
+            const categoryOccupied = capacitySnapshot?.categories.get(category.id) ?? 0
+            const categoryRequested = requestedByCategory.get(category.id) ?? 0
+            if (categoryOccupied + categoryRequested > category.capacity) {
               throw new Error('CATEGORY_CAPACITY_EXCEEDED')
             }
           }

@@ -61,11 +61,6 @@ function hashQRToken(token: string): string {
 }
 
 export async function POST(request: NextRequest) {
-  console.log('[Finik Webhook] ===== WEBHOOK RECEIVED =====')
-  console.log('[Finik Webhook] URL:', request.url)
-  console.log('[Finik Webhook] Method:', request.method)
-  console.log('[Finik Webhook] Headers:', Object.fromEntries(request.headers.entries()))
-  
   let rawBody: string
   try {
     const contentLength = Number(request.headers.get('content-length'))
@@ -75,9 +70,8 @@ export async function POST(request: NextRequest) {
     const text = await readLimitedRequestText(request, FINIK_MAX_WEBHOOK_BYTES)
     if (text === null) return jsonError('PAYLOAD_TOO_LARGE', 'Webhook payload is too large', 413)
     rawBody = text
-    console.log('[Finik Webhook] Raw body:', rawBody)
-  } catch (error) {
-    console.error('[Finik Webhook] Error reading body:', error)
+  } catch {
+    console.error('[Finik Webhook] Failed to read request body')
     return jsonError('INVALID_PAYLOAD', 'Invalid webhook payload', 400)
   }
 
@@ -89,33 +83,25 @@ export async function POST(request: NextRequest) {
       return jsonError('INVALID_PAYLOAD', 'Invalid webhook payload', 400)
     }
     payload = parsed
-    console.log('[Finik Webhook] Parsed payload:', JSON.stringify(payload, null, 2))
-  } catch (error) {
-    console.error('[Finik Webhook] JSON parse error:', error)
+  } catch {
+    console.error('[Finik Webhook] Invalid JSON payload')
     return jsonError('INVALID_PAYLOAD', 'Invalid webhook payload', 400)
   }
 
   const fields = isRecord(payload.fields) ? payload.fields as FinikFields : null
   const paymentId = eventId(fields?.paymentId)
   const transactionId = eventId(payload.transactionId) ?? eventId(payload.id)
-  
-  console.log('[Finik Webhook] Extracted fields:', {
-    hasFields: !!fields,
-    paymentId,
-    transactionId,
-    status: payload.status,
-    statusType: typeof payload.status
-  })
-  
+
   if (!fields || !paymentId || !transactionId || typeof payload.status !== 'string') {
     console.error('[Finik Webhook] Missing required fields')
     return jsonError('INVALID_PAYLOAD', 'Invalid webhook payload', 400)
   }
 
-  // TEMPORARY: Skip signature verification for testing
-  // TODO: Add FINIK_PROD_PUBLIC_KEY to environment variables and restore verification
-  const skipVerification = process.env.FINIK_SKIP_SIGNATURE_VERIFICATION === 'true'
-  
+  const skipVerification =
+    process.env.FINIK_SKIP_SIGNATURE_VERIFICATION === 'true' &&
+    process.env.VERCEL_ENV !== 'production' &&
+    process.env.NODE_ENV !== 'production'
+
   if (!skipVerification) {
     let publicKey: string
     try {
@@ -137,8 +123,6 @@ export async function POST(request: NextRequest) {
     })) {
       return jsonError('INVALID_SIGNATURE', 'Webhook signature verification failed', 401)
     }
-  } else {
-    console.warn('[Finik Webhook] ⚠️ SIGNATURE VERIFICATION DISABLED - ONLY FOR TESTING!')
   }
 
   const digest = createHash('sha256').update(rawBody, 'utf8').digest('hex')
@@ -153,14 +137,12 @@ export async function POST(request: NextRequest) {
   const receivedCurrency = typeof fields.currency === 'string' ? fields.currency.toUpperCase() : 'KGS'
   const receivedOrderNumber = typeof fields.orderNumber === 'string' ? fields.orderNumber : null
 
-  console.log('[Finik Webhook] Amount check:', { receivedAmount, fieldsAmount, receivedCurrency })
-
   // В тестовом режиме (FINIK_TEST_MODE=true) мы отправляем Finik 1 сом,
   // но в БД хранится реальная цена билета — сравнение суммы пропускаем.
   const testMode = process.env.FINIK_TEST_MODE === 'true'
 
   if (receivedAmount === null || fieldsAmount === null || (!testMode && receivedAmount !== fieldsAmount)) {
-    console.error('[Finik Webhook] Amount mismatch:', { receivedAmount, fieldsAmount, testMode })
+    console.error('[Finik Webhook] Payment amount validation failed')
     return jsonError('INVALID_PAYMENT_DETAILS', 'Webhook payment details do not match', 400)
   }
 
@@ -186,14 +168,11 @@ export async function POST(request: NextRequest) {
         const orderNumFromField = typeof fields.orderNumber === 'string' ? fields.orderNumber : null
         const orderNum = orderNumFromField ?? orderNumberFromName
 
-        console.log('[Finik Webhook] Trying to find by orderNumber:', orderNum)
-
         if (orderNum) {
           const orderRecord = await tx.order.findFirst({
             where: { orderNumber: orderNum },
             include: { payments: { select: { id: true, providerPaymentId: true } } },
           })
-          console.log('[Finik Webhook] Found order:', orderRecord?.id, 'payments:', orderRecord?.payments)
           if (orderRecord?.payments[0]) {
             // Update providerPaymentId to Finik's actual ID so future lookups work
             await tx.payment.update({
@@ -209,7 +188,7 @@ export async function POST(request: NextRequest) {
       }
 
       if (!resolvedCandidate) {
-        console.error('[Finik Webhook] Payment not found by providerPaymentId:', paymentId)
+        console.error('[Finik Webhook] Payment record not found')
         await tx.paymentWebhookEvent.upsert({
           where: { dedupeKey: `finik:${transactionId}` },
           create: {
@@ -256,23 +235,10 @@ export async function POST(request: NextRequest) {
       })
 
       const isValidOrderNumber = !receivedOrderNumber || receivedOrderNumber === order.orderNumber
-      
-      console.log('[Finik Webhook] Payment validation:', {
-        providerPaymentIdMatch: payment.providerPaymentId === paymentId,
-        orderIdMatch: payment.orderId === order.id,
-        amountMatch: payment.amountMinor === receivedAmount,
-        dbAmount: payment.amountMinor,
-        receivedAmount,
-        currencyMatch: payment.currency === receivedCurrency,
-        dbCurrency: payment.currency,
-        receivedCurrency,
-        isValidOrderNumber,
-        testMode,
-      })
 
       // В тестовом режиме суммы не совпадут (1 сом vs реальная цена) — пропускаем проверку суммы
       const amountOk = testMode ? true : (payment.amountMinor === receivedAmount && payment.amountMinor === fieldsAmount)
-      
+
       if (
         payment.providerPaymentId !== paymentId ||
         payment.orderId !== order.id ||
@@ -299,7 +265,7 @@ export async function POST(request: NextRequest) {
         : new Date()
       // Allow up to 1 hour in the future to handle clock skew
       if (!Number.isFinite(paidAt.getTime()) || paidAt.getTime() > Date.now() + 60 * 60 * 1000) {
-        console.error('[Finik Webhook] Invalid transaction date:', payload.transactionDate)
+        console.error('[Finik Webhook] Invalid transaction date')
         await tx.paymentWebhookEvent.update({ where: { id: webhookEvent.id }, data: { status: WebhookEventStatus.IGNORED } })
         return { outcome: 'mismatch' as const }
       }
@@ -319,7 +285,6 @@ export async function POST(request: NextRequest) {
       if (order.status === OrderStatus.EXPIRED || order.status === OrderStatus.PENDING_PAYMENT) {
         if (order.status === OrderStatus.EXPIRED) {
           await tx.order.update({ where: { id: order.id }, data: { status: OrderStatus.PENDING_PAYMENT } })
-          console.log('[Finik Webhook] Order was EXPIRED, restoring to PENDING_PAYMENT for fulfillment')
         }
       }
 
@@ -411,8 +376,8 @@ export async function POST(request: NextRequest) {
             ticketCount: result.ticketsIssued,
             totalAmount,
             orderNumber: order.orderNumber,
-          }).catch((error) => {
-            console.error('[Telegram] Failed to send ticket notification:', error.message)
+          }).catch(() => {
+            console.error('[Telegram] Failed to send ticket notification')
           })
         }
       }
